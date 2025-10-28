@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FreeShow WYSIWYG Editor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      /* Simple scrollbar styling for a more modern look */
+      ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+      }
+      ::-webkit-scrollbar-track {
+        background: #2d3748; /* gray-800 */
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #4a5568; /* gray-600 */
+        border-radius: 4px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: #718096; /* gray-500 */
+      }
+      .radius-handle {
+        position: absolute;
+        width: 20px;
+        height: 20px;
+        background-color: white;
+        border-radius: 50%;
+        border: 2px solid #8A63D2; /* Corresponds to purple-600 */
+        cursor: pointer;
+        z-index: 20;
+        opacity: 0.5;
+        transition: opacity 150ms ease-in-out;
+      }
+      .radius-handle:hover {
+        opacity: 1;
+      }
+      .is-dragging-radius .radius-handle {
+        opacity: 1;
+      }
+
+      /* Rotation Handle */
+      .rotation-handle {
+        position: absolute;
+        top: -35px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 16px;
+        height: 16px;
+        background-color: white;
+        border-radius: 50%;
+        border: 2px solid #8A63D2;
+        cursor: grab;
+        z-index: 25;
+        opacity: 0;
+        transition: opacity 150ms ease-in-out;
+      }
+      .rotation-handle:active {
+        cursor: grabbing;
+      }
+      .rotation-handle::before { /* The line connecting handle to box */
+        content: '';
+        position: absolute;
+        bottom: calc(100% + 1px);
+        left: 50%;
+        transform: translateX(-50%);
+        width: 2px;
+        height: 15px;
+        background-color: #8A63D2;
+      }
+      .is-selected .rotation-handle {
+        opacity: 0.8;
+      }
+      .rotation-handle:hover {
+        opacity: 1;
+      }
+
+      /* Custom Resize Handles */
+      .resize-handle {
+        position: absolute;
+        width: 10px;
+        height: 10px;
+        background-color: white;
+        border: 1px solid #8A63D2;
+        z-index: 30;
+      }
+
+      .resize-handle-br { bottom: -5px; right: -5px; }
+      .resize-handle-bl { bottom: -5px; left: -5px; }
+      .resize-handle-tr { top: -5px; right: -5px; }
+      .resize-handle-tl { top: -5px; left: -5px; }
+      .resize-handle-t { top: -5px; left: 50%; transform: translateX(-50%); }
+      .resize-handle-b { bottom: -5px; left: 50%; transform: translateX(-50%); }
+      .resize-handle-l { top: 50%; left: -5px; transform: translateY(-50%); }
+      .resize-handle-r { top: 50%; right: -5px; transform: translateY(-50%); }
+      
+      /* Color Picker Popover Styles */
+      .color-picker-popover {
+        position: fixed;
+        width: 256px;
+        background-color: #1f2937; /* gray-800 */
+        border: 1px solid #4b5563; /* gray-600 */
+        border-radius: 0.5rem;
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        z-index: 100;
+        padding: 0.75rem;
+      }
+      .saturation-box {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        background-color: hsl(var(--hue), 100%, 50%);
+        background-image: 
+            linear-gradient(to top, hsla(0, 0%, 0%, 1), transparent),
+            linear-gradient(to right, hsla(0, 0%, 100%, 1), transparent);
+        cursor: crosshair;
+        border-radius: 0.25rem;
+      }
+      .saturation-pointer {
+        position: absolute;
+        width: 14px;
+        height: 14px;
+        border: 2px solid white;
+        border-radius: 9999px;
+        box-shadow: 0 0 0 1px black;
+        transform: translate(-50%, -50%);
+        pointer-events: none;
+      }
+      .hue-slider {
+        position: relative;
+        width: 16px;
+        height: 100%;
+        background: linear-gradient(to bottom, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+        cursor: pointer;
+        border-radius: 0.25rem;
+      }
+      .hue-pointer {
+        position: absolute;
+        left: 50%;
+        width: 120%;
+        height: 3px;
+        background-color: white;
+        border: 1px solid black;
+        border-radius: 1px;
+        transform: translate(-50%, -50%);
+        pointer-events: none;
+      }
+      
+      /* Alignment Guides */
+      .alignment-guide {
+        position: absolute;
+        background-color: #F472B6; /* pink-400 */
+        z-index: 999;
+      }
+      .alignment-guide.vertical {
+        width: 1px;
+        height: 100%;
+        top: 0;
+      }
+      .alignment-guide.horizontal {
+        height: 1px;
+        width: 100%;
+        left: 0;
+      }
+      
+      .checkerboard-bg {
+        background-image:
+          linear-gradient(45deg, #444 25%, transparent 25%),
+          linear-gradient(-45deg, #444 25%, transparent 25%),
+          linear-gradient(45deg, transparent 75%, #444 75%),
+          linear-gradient(-45deg, transparent 75%, #444 75%);
+        background-size: 10px 10px;
+        background-position: 0 0, 0 5px, 5px -5px, -5px 0px;
+      }
+
+    </style>
+  <script type="importmap">
+{
+  "imports": {
+    "lucide-react": "https://aistudiocdn.com/lucide-react@^0.546.0",
+    "uuid": "https://aistudiocdn.com/uuid@^13.0.0",
+    "react": "https://aistudiocdn.com/react@^19.2.0",
+    "react/": "https://aistudiocdn.com/react@^19.2.0/",
+    "react-dom/": "https://aistudiocdn.com/react-dom@^19.2.0/",
+    "@google/genai": "https://aistudiocdn.com/@google/genai@^1.26.0",
+    "react-rnd": "https://aistudiocdn.com/react-rnd@^10.5.2",
+    "jszip": "https://aistudiocdn.com/jszip@^3.10.1",
+    "react-dom": "https://aistudiocdn.com/react-dom@^19.2.0"
+  }
+}
+</script>
+<link rel="stylesheet" href="/index.css">
+</head>
+  <body class="bg-gray-800 text-white">
+    <div id="root"></div>
+    <script type="module" src="/index.tsx"></script>
+  </body>
+</html>

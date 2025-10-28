@@ -1,0 +1,5 @@
+{
+  "name": "FreeShow WYSIWYG Editor",
+  "description": "A web-based WYSIWYG editor to create and export .show project files for the FreeShow presentation software. It allows users to manage slides, add and style text and image elements, and export the project structure as a JSON-based .show file. Includes an AI text generation feature powered by Gemini.",
+  "requestFramePermissions": []
+}
